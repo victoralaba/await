@@ -510,21 +510,66 @@ Backend procedures + admin-panel routes under `apps/web/app/(use-page-wrapper)/s
 
 ---
 
+## 19. Agentic AI (net-new — no TS source to port)
+
+> The agentic layer is the reason for Python. It is entirely greenfield: no existing implementation in the TS backend. The closest ancestors are the PBAC guard (`apps/api/v2/src/modules/auth/guards/pbac/pbac.guard.ts`) — the policy engine the agent layer strict-supersets — and the booking-audit producer (`packages/features/booking-audit`) — the audit pattern the agent layer generalizes across all domains.
+
+### MCP gateway (the agent → service seam)
+- **MCP (Model Context Protocol) gateway** — the single entrypoint agents use to call platform services; sits in `domain/ai/`
+- One MCP tool per capability (e.g. `availability.check_availability`, `bookings.get_booking`, `bookings.create_booking`, `events.list_event_types`)
+- Tool registry — provider-agnostic; tools are functions with typed schemas (Pydantic in, Pydantic out), not LLM-specific
+- Composite skills — multi-step tool chains the agent can invoke as a unit (e.g. "find a slot and book it" = `check_availability` → `create_booking`)
+- Streaming responses — agent receives tool results incrementally; long-running tools (slot generation, calendar fetch) stream partial results
+
+### Scoped tokens (per-session authority)
+- **Per-session scoped tokens** — every agent session mints a scoped token via `domain/identity`; agents never hold user credentials
+- Token carries: actor (agent + owning user), scopes (which tools/capabilities), expiry, rate limits
+- Token is short-lived (session-scoped), revocable, auditable
+- Token is the **only** credential an agent presents to any service — services never see the user's session
+
+### Zero-trust policy (per-call authorization)
+- **Policy engine** — strict superset of the existing PBAC guard; lives in `domain/identity` (or a dedicated `domain/platform/security`); gates every agent action
+- **Every** MCP tool call runs `authorize(token, action, resource)` **before** the tool executes — no exception, no bypass
+- Policy decisions consider: actor identity, scopes, resource ownership, organization/tenant boundary, segment/attribute membership, time-of-day, rate limits
+- **Read vs. write distinction** — read tools (slot queries, booking reads) are auto-authorized for in-scope resources; write tools (create/cancel booking, calendar writes, CRM sync) require explicit policy grant
+- **Confirmation gates** — destructive or external-side-effect writes (cancel booking, send email, calendar write) require human confirmation before the agent may execute; the gate is a policy decision, not a tool implementation detail
+- Deny by default; allow-listed actions only; every deny is audited with the policy reason
+
+### Instructions (the agent's operating contract)
+- **System instructions / agent prompt** — the contract the agent operates under; defines: available tools, allowed actions, required confirmations, audit obligations, refusal behaviors
+- Instructions are **per-session** and **per-role** — a "scheduling assistant" agent has different instructions than a "data analyst" agent even if both run under the same user
+- Instructions enforce: never exfiltrate credentials, never call tools outside the scoped token, always surface confirmation gates to the user, always cite the resource acted upon
+- Instructions are **versioned and audited** — every agent session records which instruction version it ran under, so post-hoc review can reconstruct what the agent was told to do
+
+### Audit (every agent action is recorded)
+- **Per-call audit** — every MCP tool invocation emits an audit record: actor (agent + user), action, resource, decision (allow/deny), policy reason, timestamp, request id
+- Audit sink — `domain/platform/` audit (generalized from `booking-audit`); every domain emits to it, the agent layer is the heaviest emitter
+- Audit is **non-bypassable** — the policy engine emits the audit record as part of the authorize call, before the tool runs; a denied call is audited identically to an allowed call
+- Retention + replay — audit records support after-the-fact reconstruction of any agent session for security review and incident response
+
+### Access (what the agent can reach)
+- **Read access** — agent can read: availability, event types (in-scope), bookings (in-scope, non-private), schedules, calendars (busy-only), attributes/segments (metadata)
+- **Write access (gated)** — agent can write (with confirmation gates): create booking, reschedule booking, cancel booking, send notification, calendar write, CRM sync
+- **No access** — agent never sees: credentials (`credential.key`), other users' private bookings, raw OAuth tokens, payment instruments, secrets of any kind
+- **Tenant boundary** — agent is scoped to the owning user's organization; cross-tenant access is denied at the policy layer, not the tool layer
+
+---
+
 ## Feature-area count (rough sanity)
 
 | # | Area | Approx feature count |
 |---|---|---|
-| 1 | Identity & access | ~45 |
-| 2 | Organization & teams | ~20 |
-| 3 | Event types | ~30 |
+| 1 | Identity & access | ~50 |
+| 2 | Organization & teams (incl. Delegation, Workspace Platform, Admin Panel, Analytics) | ~35 |
+| 3 | Event types (incl. Instant Meeting) | ~32 |
 | 4 | Schedules & availability | ~12 |
 | 5 | Slot generation | ~5 |
 | 6 | Calendar reads & busy | ~14 |
 | 7 | Booking lifecycle | ~30 |
 | 8 | Round-robin allocation | ~5 |
-| 9 | Conferencing | ~10 |
+| 9 | Video & conferencing (incl. Video Recordings) | ~12 |
 | 10 | Credentials & app-store | ~30 + 152 adapters |
-| 11 | Workflows & webhooks | ~25 |
+| 11 | Workflows & webhooks (incl. Automations, Routing Forms) | ~28 |
 | 12 | Billing & payments | ~14 |
 | 13 | Notifications & messaging | ~15 |
 | 14 | Reminders & no-show | ~7 |
@@ -532,7 +577,8 @@ Backend procedures + admin-panel routes under `apps/web/app/(use-page-wrapper)/s
 | 16 | Feature flags & opt-ins | ~7 |
 | 17 | Attributes & segments | ~6 |
 | 18 | Platform API mechanics | ~10 |
-| **Total** | | **~300 backend features** |
+| 19 | Agentic AI (net-new — MCP, scoped tokens, zero-trust policy, audit) | ~20 |
+| **Total** | | **~346 backend features (~300 existing + ~46 net-new agentic/enterprise)** |
 
 ## Reading the list
 
