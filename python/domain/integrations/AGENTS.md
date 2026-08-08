@@ -65,6 +65,10 @@ This is the app-store — every external system the platform talks to. Each adap
 - The credential vault is a security boundary: its encryption scheme and key rotation must be in place before any adapter ships.
 - Calendar-cache invariants (idempotent sync, incremental cursor, stale-token handling) are a real bug class — reproduce the TS handler behavior.
 
+## Adapter scoping
+
+The TypeScript origin ships ~150 adapters; most are long-tail. The tiered keep/reduce/cut decision lives in [`docs/ADAPTER_TIERS.md`](docs/ADAPTER_TIERS.md) — the Python port implements only the adapters that survive that tiering (product-core at minimum, segment-dependent only if the target market requires it). Apply the tiering before porting; do not port the full 152 by default.
+
 ## Don't
 
 - Don't expose `credential.key` in queries or logs (platform rule).

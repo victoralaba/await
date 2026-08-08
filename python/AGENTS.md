@@ -2,6 +2,8 @@
 
 This directory holds the Python/FastAPI rewrite of the backend, organized by **bounded domain**, not by technical layer. Each domain owns its data model, business logic, API surface, and (where applicable) its agent tools — giving each domain a self-contained mental model.
 
+> **Docs hub:** the centralized docs/index lives in [`python/docs/AGENTS.md`](docs/AGENTS.md) (per-domain API docs in `docs/api/{domain}.md`, finalized features in `docs/features/`, guides in `docs/guide/`, active work in `docs/STATUS.md`). Spec-driven workflow: [`python/SPEC-WORKFLOW.md`](SPEC-WORKFLOW.md).
+
 ## Domains
 
 | Domain | Folder | One-line mental model |
@@ -29,6 +31,16 @@ Each has its own `AGENTS.md` describing the domain in fullness. **Read a domain'
 - **One contract, two transports.** Domain tool surfaces are exposed as both an internal service API and an MCP/OpenAPI tool surface the agent layer can consume.
 - **Audit by default.** Every write — human or agent — emits an audit event. The `platform` domain is the canonical sink.
 - **Zero-trust integration apps.** Integration adapters (in `integrations/`) are unprivileged clients of the platform. They get scoped credentials, sandboxed execution, and cannot assume trust from the host domain.
+
+## Dependencies (REQUIRED discipline)
+
+- **ORM: SQLAlchemy 2.x — pinned.** Do not introduce a second ORM. Models, queries, and types use SQLAlchemy 2.x throughout.
+- Web/API: **FastAPI**; contracts in **Pydantic v2**; migrations via **Alembic**.
+- **Every dependency is a tracked change.** Adding/upgrading a dependency (PyPI package, ORM/async driver, storage, queue, cache) requires:
+  1. an entry in the owning spec's `## Dependencies` (see `python/specs/_templates/design.md`),
+  2. an ADR in `decisions.md` if the choice matters,
+  3. an update to the dependency board in `python/docs/STATUS.md`.
+- Never let a dependency appear in code without being recorded. The ORM pin (SQLAlchemy 2.x) is the standing constraint; deviations are an ADR-level decision.
 
 ## Before starting work in a domain
 
