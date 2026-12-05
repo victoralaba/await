@@ -49,9 +49,14 @@ Cal.diy is **100% MIT-licensed** with no proprietary "Enterprise Edition" featur
 - **100% open source** — The entire codebase is licensed under MIT, no "Open Core" split
 - **Community-maintained** — Contributions are welcome and go directly into this project (see [CONTRIBUTING.md](./CONTRIBUTING.md))
 
+> [!NOTE]
+> **Port in progress:** This repository is a work in progress port of Cal.diy to a **Python** backend and a **SvelteKit/Svelte** frontend. The original code is derived from Cal.diy (Next.js, tRPC, React, Prisma), and parts of the TypeScript codebase remain in the tree while the migration is under way. Expect incomplete features and breaking changes. Original copyright notices are retained in [LICENSE](./LICENSE).
+
 > **Note:** Cal.diy is a self-hosted project. There is no hosted/managed version. You run it on your own infrastructure.
 
 ### Built With
+
+_Current upstream stack. The port targets Python and Svelte, see the note above._
 
 - [Next.js](https://nextjs.org/)
 - [tRPC](https://trpc.io/)
